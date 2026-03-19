@@ -1,0 +1,4 @@
+com\jobportal\gateway\ApiGatewayApplication.class
+com\jobportal\gateway\security\JwtAuthGlobalFilter$IntrospectResponse.class
+com\jobportal\gateway\security\JwtAuthGlobalFilter.class
+com\jobportal\gateway\config\SecurityConfig.class

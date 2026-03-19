@@ -1,0 +1,13 @@
+com\jobportal\resume\api\ResumeController.class
+com\jobportal\resume\auth\dto\IntrospectRequest.class
+com\jobportal\resume\ResumeServiceApplication.class
+com\jobportal\resume\api\dto\ResumeUploadResponse.class
+com\jobportal\resume\domain\Resume.class
+com\jobportal\resume\service\ResumeService.class
+com\jobportal\resume\security\AuthServiceTokenFilter.class
+com\jobportal\resume\service\ParsedResume.class
+com\jobportal\resume\repo\ResumeRepository.class
+com\jobportal\resume\auth\dto\IntrospectResponse.class
+com\jobportal\resume\security\SecurityConfig.class
+com\jobportal\resume\auth\AuthServiceClient.class
+com\jobportal\resume\service\ResumeParser.class

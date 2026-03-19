@@ -1,0 +1,14 @@
+com\jobportal\application\api\dto\UpdateStatusRequest.class
+com\jobportal\application\api\ApplicationController.class
+com\jobportal\application\api\dto\ApplyRequest.class
+com\jobportal\application\domain\JobApplication.class
+com\jobportal\application\ApplicationServiceApplication.class
+com\jobportal\application\domain\ApplicationStatus.class
+com\jobportal\application\auth\dto\IntrospectRequest.class
+com\jobportal\application\security\SecurityConfig.class
+com\jobportal\application\security\AuthServiceTokenFilter.class
+com\jobportal\application\service\NotFoundException.class
+com\jobportal\application\service\JobApplicationService.class
+com\jobportal\application\repo\JobApplicationRepository.class
+com\jobportal\application\auth\AuthServiceClient.class
+com\jobportal\application\auth\dto\IntrospectResponse.class

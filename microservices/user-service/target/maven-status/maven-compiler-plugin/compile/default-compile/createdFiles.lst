@@ -1,0 +1,11 @@
+com\jobportal\user\api\dto\UpdateProfileRequest.class
+com\jobportal\user\domain\UserProfile.class
+com\jobportal\user\security\AuthServiceTokenFilter.class
+com\jobportal\user\repo\UserProfileRepository.class
+com\jobportal\user\security\SecurityConfig.class
+com\jobportal\user\UserServiceApplication.class
+com\jobportal\user\auth\AuthServiceClient.class
+com\jobportal\user\auth\dto\IntrospectRequest.class
+com\jobportal\user\api\UserController.class
+com\jobportal\user\service\UserProfileService.class
+com\jobportal\user\auth\dto\IntrospectResponse.class
