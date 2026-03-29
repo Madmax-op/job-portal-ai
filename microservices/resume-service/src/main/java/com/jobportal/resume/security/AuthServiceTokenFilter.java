@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Collections;
+import java.util.Locale;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -43,28 +44,33 @@ public class AuthServiceTokenFilter extends OncePerRequestFilter {
         }
 
         String token = header.substring(7);
-        IntrospectResponse introspect;
+        String gatewayUser = request.getHeader("X-User-Name");
+        String gatewayRole = request.getHeader("X-User-Role");
+
         try {
-            introspect = authServiceClient.introspect(token);
+            IntrospectResponse introspect = authServiceClient.introspect(token);
+            if (introspect != null && introspect.isActive() && introspect.getUsername() != null) {
+                setAuthentication(request, introspect.getUsername(), introspect.getRole());
+            }
         } catch (Exception e) {
-            filterChain.doFilter(request, response);
-            return;
-        }
-
-        if (introspect != null && introspect.isActive() && introspect.getUsername() != null) {
-            String role = introspect.getRole() == null ? "USER" : introspect.getRole();
-
-            UsernamePasswordAuthenticationToken auth =
-                    new UsernamePasswordAuthenticationToken(
-                            introspect.getUsername(),
-                            null,
-                            Collections.singleton(new SimpleGrantedAuthority(role))
-                    );
-            auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-            SecurityContextHolder.getContext().setAuthentication(auth);
+            // Gateway already validated JWT; auth-service may be unreachable from this container
+            if (gatewayUser != null && !gatewayUser.isBlank() && gatewayRole != null && !gatewayRole.isBlank()) {
+                setAuthentication(request, gatewayUser.trim(), gatewayRole);
+            }
         }
 
         filterChain.doFilter(request, response);
     }
-}
 
+    private void setAuthentication(HttpServletRequest request, String username, String roleRaw) {
+        String role = (roleRaw == null || roleRaw.isBlank()) ? "USER" : roleRaw.trim().toUpperCase(Locale.ROOT);
+        UsernamePasswordAuthenticationToken auth =
+                new UsernamePasswordAuthenticationToken(
+                        username,
+                        null,
+                        Collections.singleton(new SimpleGrantedAuthority(role))
+                );
+        auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+        SecurityContextHolder.getContext().setAuthentication(auth);
+    }
+}

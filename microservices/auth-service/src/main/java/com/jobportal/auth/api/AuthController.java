@@ -6,14 +6,19 @@ import com.jobportal.auth.api.dto.LoginRequest;
 import com.jobportal.auth.api.dto.RegisterRequest;
 import com.jobportal.auth.api.dto.TokenResponse;
 import com.jobportal.auth.domain.AuthUser;
+import com.jobportal.auth.repo.AuthUserRepository;
 import com.jobportal.auth.security.JwtService;
 import com.jobportal.auth.service.AuthService;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -28,17 +33,40 @@ public class AuthController {
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
     private final UserDetailsService userDetailsService;
+    private final AuthUserRepository authUsers;
 
     public AuthController(
             AuthService authService,
             AuthenticationManager authenticationManager,
             JwtService jwtService,
-            UserDetailsService userDetailsService
+            UserDetailsService userDetailsService,
+            AuthUserRepository authUsers
     ) {
         this.authService = authService;
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
         this.userDetailsService = userDetailsService;
+        this.authUsers = authUsers;
+    }
+
+    /**
+     * Used by resume-service candidate matching to resolve emails. Caller must be ADMIN or RECRUITER.
+     */
+    @PostMapping("/resolve-emails")
+    @PreAuthorize("hasAnyAuthority('ADMIN','RECRUITER','ROLE_ADMIN','ROLE_RECRUITER')")
+    public Map<String, String> resolveEmails(@RequestBody List<String> usernames) {
+        Map<String, String> out = new LinkedHashMap<>();
+        if (usernames == null) {
+            return out;
+        }
+        for (String raw : usernames) {
+            if (raw == null || raw.isBlank()) {
+                continue;
+            }
+            String u = raw.trim();
+            authUsers.findByUsername(u).ifPresent(user -> out.put(u, user.getEmail() != null ? user.getEmail() : ""));
+        }
+        return out;
     }
 
     @PostMapping("/register")

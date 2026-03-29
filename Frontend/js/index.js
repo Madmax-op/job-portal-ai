@@ -308,14 +308,14 @@ async function loadResumeSummary() {
       const resumeData = await response.json();
       console.log('Resume summary data:', resumeData); // Debug log
       
-      if (resumeData.success && resumeData.aiSummary) {
-        console.log('Displaying resume summary with AI data'); // Debug log
+      const hasText =
+        (resumeData.aiSummary && String(resumeData.aiSummary).trim()) ||
+        (resumeData.parsedText && String(resumeData.parsedText).trim());
+      if (resumeData.success && hasText) {
         displayResumeSummary(resumeData);
       } else if (resumeData.success && resumeData.message === "No resume uploaded yet") {
-        console.log('No resume uploaded yet'); // Debug log
         displayResumeSummary({ success: false });
       } else {
-        console.log('No resume data or AI summary available'); // Debug log
         displayResumeSummary({ success: false });
       }
     } else if (response.status === 404) {
@@ -359,14 +359,26 @@ function displayResumeSummary(resumeData) {
     educationText: !!educationText
   });
 
-  if (resumeData.success && resumeData.aiSummary) {
+  const summaryDisplay =
+    (resumeData.aiSummary && String(resumeData.aiSummary).trim()) ||
+    (resumeData.parsedText && String(resumeData.parsedText).trim().slice(0, 4000)) ||
+    '';
+
+  if (resumeData.success && summaryDisplay) {
     // Hide "no resume" message and show content
     if (noResumeMessage) noResumeMessage.classList.add('hidden');
     if (resumeContent) resumeContent.classList.remove('hidden');
 
-    // Display AI summary
     if (aiSummaryText) {
-      aiSummaryText.textContent = resumeData.aiSummary || 'No summary available';
+      const fromAi = resumeData.aiSummary && String(resumeData.aiSummary).trim();
+      if (fromAi) {
+        aiSummaryText.textContent = fromAi;
+      } else if (resumeData.parsedText) {
+        const pt = String(resumeData.parsedText);
+        aiSummaryText.textContent = pt.length > 6000 ? pt.slice(0, 6000) + '…' : pt;
+      } else {
+        aiSummaryText.textContent = 'No summary available';
+      }
     }
 
     // Display skills

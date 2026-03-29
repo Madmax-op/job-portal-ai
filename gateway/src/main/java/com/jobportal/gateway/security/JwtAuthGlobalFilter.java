@@ -37,7 +37,9 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
             "/api/users/register",
             "/api/users/login",
             "/api/users/test-password",
-            "/api/jobs/all"
+            "/api/jobs/all",
+            // Allow viewing job details without auth
+            "/api/jobs/post"
     );
 
     public JwtAuthGlobalFilter(
@@ -80,11 +82,14 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
                         return unauthorized(exchange, "Invalid or expired token");
                     }
 
-                    // Forward username and role to downstream services as headers
+                    // Forward username and role to downstream services (single trusted values)
+                    String role = introspect.getRole() == null ? "USER" : introspect.getRole();
                     ServerWebExchange mutated = exchange.mutate()
                             .request(builder -> builder
-                                    .header("X-User-Name", introspect.getUsername())
-                                    .header("X-User-Role", introspect.getRole() == null ? "USER" : introspect.getRole())
+                                    .headers(h -> {
+                                        h.set("X-User-Name", introspect.getUsername());
+                                        h.set("X-User-Role", role);
+                                    })
                             )
                             .build();
 

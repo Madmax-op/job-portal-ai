@@ -28,7 +28,10 @@
     <!-- Main Content -->
     <div class="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
         <div class="bg-white rounded-lg shadow-md p-6">
-            <h1 class="text-2xl font-bold text-gray-900 mb-6">AI-Powered Candidate Matching</h1>
+            <h1 class="text-2xl font-bold text-gray-900">AI-Powered Candidate Matching</h1>
+            <p class="text-sm text-gray-600 mt-1 mb-6">
+                Match % is computed with on-server keyword overlap (demo heuristic), not a trained AI model. It uses job text vs. each resume’s skills, summary, and part of the parsed document—good for ranking, not a hiring decision.
+            </p>
             
             <!-- Job Selection -->
             <div class="mb-6">
@@ -51,7 +54,7 @@
             <div id="loadingState" class="hidden mb-6">
                 <div class="flex items-center justify-center space-x-2">
                     <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-green-600"></div>
-                    <span class="text-gray-600">Analyzing candidates with AI...</span>
+                    <span class="text-gray-600">Scoring resumes against this job...</span>
                 </div>
             </div>
 

@@ -1,13 +1,18 @@
 package com.jobportal.resume.api;
 
+import com.jobportal.resume.api.dto.CandidateMatchResponse;
 import com.jobportal.resume.api.dto.ResumeUploadResponse;
 import com.jobportal.resume.domain.Resume;
+import com.jobportal.resume.service.CandidateMatchingService;
 import com.jobportal.resume.service.ResumeService;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -16,13 +21,28 @@ import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/resumes")
-@CrossOrigin(origins = {"http://localhost", "http://localhost:80", "http://frontend:80", "https://job-portal-ai-frontend.onrender.com"}, allowCredentials = "true")
+@CrossOrigin(origins = {"http://localhost", "http://localhost:80", "http://localhost:3000", "http://127.0.0.1:3000", "http://frontend:80"}, allowCredentials = "true")
 public class ResumeController {
 
     private final ResumeService resumeService;
+    private final CandidateMatchingService candidateMatchingService;
 
-    public ResumeController(ResumeService resumeService) {
+    public ResumeController(ResumeService resumeService, CandidateMatchingService candidateMatchingService) {
         this.resumeService = resumeService;
+        this.candidateMatchingService = candidateMatchingService;
+    }
+
+    /**
+     * Rank all stored resumes against a job (recruiter/admin). Job is loaded from job-service.
+     */
+    @GetMapping("/jobs/{jobId}/candidates")
+    public ResponseEntity<List<CandidateMatchResponse>> candidatesForJob(
+            @PathVariable int jobId, HttpServletRequest request) {
+        String auth = request.getHeader(HttpHeaders.AUTHORIZATION);
+        return candidateMatchingService
+                .getRankedCandidatesForJob(jobId, auth)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
     }
 
     @PostMapping("/upload")

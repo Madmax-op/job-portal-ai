@@ -16,18 +16,13 @@ public class ResumeParser {
 
     public ParsedResume parse(File file) throws IOException, TikaException {
         String text = tika.parseToString(file);
+        if (text == null) {
+            text = "";
+        }
 
         ParsedResume parsed = new ParsedResume();
         parsed.setText(text);
-
-        // Minimal, placeholder extraction logic (kept simple for now).
-        // Later, an AI service can fill summary/skills/experience/education properly.
-        parsed.setSummary(null);
-        parsed.setSkills(null);
-        parsed.setExperience(null);
-        parsed.setEducation(null);
-
-        return parsed;
+        return ResumeSectionExtractor.enrich(parsed);
     }
 }
 

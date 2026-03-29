@@ -10,12 +10,12 @@ export async function fetchAllJobs() {
   try {
     const res = await fetch(`${JOB_API}/all`);
     showSpinner(false);
-    if (res.ok) {
-      return await res.json();
-    } else {
-      showToast('Failed to fetch jobs', 'error');
+    if (!res.ok) {
+      showToast(`Failed to fetch jobs (${res.status})`, 'error');
       return [];
     }
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
   } catch (e) {
     showSpinner(false);
     showToast('Network error', 'error');

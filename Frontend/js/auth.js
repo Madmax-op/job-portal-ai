@@ -90,17 +90,25 @@ export async function registerUser(name, email, password, role = 'USER') {
   }
   showSpinner(true);
   try {
-    const res = await fetch(`${API_BASE}/api/users/register`, {
+    const res = await fetch(`${API_BASE}/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username: name, email, password, role })
     });
     showSpinner(false);
+    const errText = await res.text();
+    let errMsg = 'Registration failed';
+    try {
+      const j = JSON.parse(errText);
+      if (j.message) errMsg = j.message;
+    } catch (_) {
+      if (errText && errText.length < 200) errMsg = errText;
+    }
     if (res.ok) {
       showToast('Registration successful! Please login.');
       setTimeout(() => window.location.href = 'login.html', 1200);
     } else {
-      showToast('Registration failed', 'error');
+      showToast(errMsg, 'error');
     }
   } catch (e) {
     showSpinner(false);
@@ -115,21 +123,35 @@ export async function loginUser(username, password) {
   try {
     console.log('Attempting login for user:', username);
     console.log('Password being sent:', password);
-    const res = await fetch(`${API_BASE}/api/users/login`, {
+    const res = await fetch(`${API_BASE}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password })
     });
     console.log('Login response status:', res.status);
-    const token = await res.text();
-    console.log('Login response body:', token);
+    const body = await res.text();
+    console.log('Login response body:', body);
+    let token = body;
+    try {
+      const json = JSON.parse(body);
+      if (json && json.token) token = json.token;
+    } catch (_) {
+      /* plain-text token */
+    }
     showSpinner(false);
     if (res.ok && token && !token.includes('Login Failed')) {
       saveJWT(token);
       showToast('Login successful!');
       setTimeout(() => window.location.href = 'index.html', 1200);
     } else {
-      showToast('Login failed', 'error');
+      let msg = 'Login failed';
+      try {
+        const j = JSON.parse(body);
+        if (j.message) msg = j.message;
+      } catch (_) {
+        if (body && body.length < 200) msg = body;
+      }
+      showToast(msg, 'error');
     }
   } catch (e) {
     console.error('Login error:', e);

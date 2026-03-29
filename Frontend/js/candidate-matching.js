@@ -96,7 +96,13 @@ async function findMatchingCandidates(jobId) {
                 noResults.classList.remove('hidden');
             }
         } else {
-            showToast('Failed to fetch candidates', 'error');
+            const errBody = await response.text().catch(() => '');
+            let msg = `Failed to fetch candidates (${response.status})`;
+            if (response.status === 403) {
+                msg = 'Access denied (403). Log in as ADMIN or RECRUITER and refresh your session.';
+            }
+            console.error(msg, errBody);
+            showToast(msg, 'error');
         }
     } catch (error) {
         console.error('Error fetching candidates:', error);

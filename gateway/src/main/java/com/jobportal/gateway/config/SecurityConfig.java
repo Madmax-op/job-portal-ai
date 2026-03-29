@@ -2,7 +2,7 @@ package com.jobportal.gateway.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.config.Customizer;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.web.server.SecurityWebFilterChain;
 
@@ -13,7 +13,10 @@ public class SecurityConfig {
     public SecurityWebFilterChain springSecurityFilterChain(ServerHttpSecurity http) {
         http
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)
+                // Browser uses same-origin nginx :3000; forwarded Origin + reactive CORS caused empty 403s on POST /auth/*
+                .cors(ServerHttpSecurity.CorsSpec::disable)
                 .authorizeExchange(exchange -> exchange
+                        .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .pathMatchers(
                                 "/actuator/health",
                                 "/actuator/info",
@@ -24,9 +27,10 @@ public class SecurityConfig {
                                 "/api/jobs/all",
                                 "/api/jobs/post/*"
                         ).permitAll()
-                        .anyExchange().authenticated()
+                        // JwtAuthGlobalFilter performs token validation/authorization.
+                        .anyExchange().permitAll()
                 )
-                .httpBasic(Customizer.withDefaults());
+                .httpBasic(httpBasic -> httpBasic.disable());
 
         return http.build();
     }

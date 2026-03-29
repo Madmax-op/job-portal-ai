@@ -14,7 +14,7 @@ spring:
           predicates:
             - Path=/auth/**, /api/auth/**
           filters:
-            - StripPrefix=0
+            - StripPrefix=0 
 
         - id: user-service
           uri: lb://user-service
@@ -57,7 +57,8 @@ management:
 
 auth:
   service:
-    introspect-url: ${AUTH_INTROSPECT_URL:http://localhost:8761}/auth-service/auth/introspect
+    # Called by JwtAuthGlobalFilter. Use a real reachable URL (not Eureka).
+    introspect-url: ${AUTH_INTROSPECT_URL:http://localhost:8081/auth/introspect}
 
 eureka:
   client:

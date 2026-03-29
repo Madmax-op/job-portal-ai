@@ -16,7 +16,10 @@ public class AuthUserDetailsService implements UserDetailsService {
 
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        return users.findByUsername(username)
+        String key = username == null ? "" : username.trim();
+        // Login form may send email; DB also stores a separate display name in username column
+        return users.findByUsername(key)
+                .or(() -> users.findById(key))
                 .map(AuthUserPrincipal::new)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
     }

@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: jobportal-config
+  namespace: jobportal
+data:
+  # Shared
+  DB_HOST: "postgres"
+  DB_PORT: "5432"
+  DB_NAME: "jobportal_micro"
+  DB_USERNAME: "postgres"
+  SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/jobportal_micro"
+  SPRING_DATASOURCE_USERNAME: "postgres"
+  # update keeps data across pod restarts; create drops schema on each deploy
+  JPA_DDL_AUTO: "update"
+
+  # Service discovery (Eureka)
+  EUREKA_SERVER_URL: "http://eureka-server:8761/eureka"
+
+  # Inter-service URLs
+  AUTH_SERVICE_URL: "http://auth-service:8081"
+  AUTH_INTROSPECT_URL: "http://auth-service:8081/auth/introspect"
+
+  # Resume storage
+  RESUME_STORAGE_DIR: "/data/resumes"
+

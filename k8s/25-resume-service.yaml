@@ -1,0 +1,94 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: resume-service
+  namespace: jobportal
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: resume-service
+  template:
+    metadata:
+      labels:
+        app: resume-service
+    spec:
+      containers:
+        - name: resume-service
+          image: yourdockerhub/resume-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8085
+          env:
+            - name: SERVER_PORT
+              value: "8085"
+            - name: SPRING_DATASOURCE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: jobportal-config
+                  key: SPRING_DATASOURCE_URL
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                configMapKeyRef:
+                  name: jobportal-config
+                  key: SPRING_DATASOURCE_USERNAME
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: jobportal-secrets
+                  key: SPRING_DATASOURCE_PASSWORD
+            - name: JPA_DDL_AUTO
+              valueFrom:
+                configMapKeyRef:
+                  name: jobportal-config
+                  key: JPA_DDL_AUTO
+            - name: EUREKA_SERVER_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: jobportal-config
+                  key: EUREKA_SERVER_URL
+            - name: AUTH_SERVICE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: jobportal-config
+                  key: AUTH_SERVICE_URL
+            - name: RESUME_STORAGE_DIR
+              valueFrom:
+                configMapKeyRef:
+                  name: jobportal-config
+                  key: RESUME_STORAGE_DIR
+          volumeMounts:
+            - name: resume-storage
+              mountPath: /data/resumes
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            initialDelaySeconds: 40
+            periodSeconds: 20
+      volumes:
+        - name: resume-storage
+          persistentVolumeClaim:
+            claimName: resume-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: resume-service
+  namespace: jobportal
+spec:
+  type: ClusterIP
+  selector:
+    app: resume-service
+  ports:
+    - name: http
+      port: 8085
+      targetPort: http
+

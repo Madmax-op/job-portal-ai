@@ -1,12 +1,3 @@
-# Backend
-Backend/target/
-!Backend/target/job-portal-backend.jar
-Backend/.mvn/
-Backend/.idea/
-Backend/HELP.md
-Backend/README.md
-Backend/.gitignore
-
 # Frontend
 Frontend/node_modules/
 Frontend/.idea/
@@ -18,4 +9,4 @@ Frontend/tailwind.config.js
 .idea
 *.iml
 *.log
-*.md 
+*.md

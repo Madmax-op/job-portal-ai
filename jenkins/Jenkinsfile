@@ -1,0 +1,135 @@
+pipeline {
+  agent any
+
+  options {
+    timestamps()
+    ansiColor('xterm')
+  }
+
+  environment {
+    // Docker image namespace, e.g. "yourdockerhubusername"
+    DOCKERHUB_NAMESPACE = credentials('dockerhub-namespace') // Secret text
+
+    // DockerHub username/password credentials ID in Jenkins
+    DOCKERHUB_CREDS = 'dockerhub-creds'
+
+    // Kubeconfig file credentials ID in Jenkins (type: "Secret file")
+    KUBECONFIG_FILE = 'kubeconfig'
+
+    // K8s namespace to deploy into
+    K8S_NAMESPACE = 'jobportal'
+
+    // Tag images with the git commit
+    IMAGE_TAG = "${env.GIT_COMMIT}"
+  }
+
+  stages {
+    stage('Checkout') {
+      steps {
+        checkout scm
+      }
+    }
+
+    stage('Build (Maven)') {
+      steps {
+        bat '''
+          setlocal enabledelayedexpansion
+          echo Building eureka-server...
+          cd eureka-server && mvn -q -DskipTests package && cd ..
+
+          echo Building gateway...
+          cd gateway && mvn -q -DskipTests package && cd ..
+
+          echo Building microservices/auth-service...
+          cd microservices\\auth-service && mvn -q -DskipTests package && cd ..\\..
+
+          echo Building microservices/user-service...
+          cd microservices\\user-service && mvn -q -DskipTests package && cd ..\\..
+
+          echo Building microservices/job-service...
+          cd microservices\\job-service && mvn -q -DskipTests package && cd ..\\..
+
+          echo Building microservices/application-service...
+          cd microservices\\application-service && mvn -q -DskipTests package && cd ..\\..
+
+          echo Building microservices/resume-service...
+          cd microservices\\resume-service && mvn -q -DskipTests package && cd ..\\..
+        '''
+      }
+    }
+
+    stage('Build Docker images') {
+      steps {
+        bat '''
+          echo Building Docker images...
+          docker build -t %DOCKERHUB_NAMESPACE%/eureka-server:%IMAGE_TAG% eureka-server
+          docker build -t %DOCKERHUB_NAMESPACE%/api-gateway:%IMAGE_TAG% gateway
+          docker build -t %DOCKERHUB_NAMESPACE%/auth-service:%IMAGE_TAG% microservices/auth-service
+          docker build -t %DOCKERHUB_NAMESPACE%/user-service:%IMAGE_TAG% microservices/user-service
+          docker build -t %DOCKERHUB_NAMESPACE%/job-service:%IMAGE_TAG% microservices/job-service
+          docker build -t %DOCKERHUB_NAMESPACE%/application-service:%IMAGE_TAG% microservices/application-service
+          docker build -t %DOCKERHUB_NAMESPACE%/resume-service:%IMAGE_TAG% microservices/resume-service
+        '''
+      }
+    }
+
+    stage('Push to Docker Hub') {
+      steps {
+        withCredentials([usernamePassword(credentialsId: "${DOCKERHUB_CREDS}", usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_PASS')]) {
+          bat '''
+            echo Logging into Docker Hub...
+            docker login -u %DOCKER_USER% -p %DOCKER_PASS%
+
+            echo Pushing images...
+            docker push %DOCKERHUB_NAMESPACE%/eureka-server:%IMAGE_TAG%
+            docker push %DOCKERHUB_NAMESPACE%/api-gateway:%IMAGE_TAG%
+            docker push %DOCKERHUB_NAMESPACE%/auth-service:%IMAGE_TAG%
+            docker push %DOCKERHUB_NAMESPACE%/user-service:%IMAGE_TAG%
+            docker push %DOCKERHUB_NAMESPACE%/job-service:%IMAGE_TAG%
+            docker push %DOCKERHUB_NAMESPACE%/application-service:%IMAGE_TAG%
+            docker push %DOCKERHUB_NAMESPACE%/resume-service:%IMAGE_TAG%
+          '''
+        }
+      }
+    }
+
+    stage('Deploy to Kubernetes') {
+      steps {
+        withCredentials([file(credentialsId: "${KUBECONFIG_FILE}", variable: 'KUBECONFIG_PATH')]) {
+          bat '''
+            echo Using kubeconfig at %KUBECONFIG_PATH%
+            set KUBECONFIG=%KUBECONFIG_PATH%
+
+            echo Applying manifests...
+            kubectl apply -f k8s
+
+            echo Updating images...
+            kubectl -n %K8S_NAMESPACE% set image deployment/eureka-server eureka-server=%DOCKERHUB_NAMESPACE%/eureka-server:%IMAGE_TAG% --record
+            kubectl -n %K8S_NAMESPACE% set image deployment/api-gateway api-gateway=%DOCKERHUB_NAMESPACE%/api-gateway:%IMAGE_TAG% --record
+            kubectl -n %K8S_NAMESPACE% set image deployment/auth-service auth-service=%DOCKERHUB_NAMESPACE%/auth-service:%IMAGE_TAG% --record
+            kubectl -n %K8S_NAMESPACE% set image deployment/user-service user-service=%DOCKERHUB_NAMESPACE%/user-service:%IMAGE_TAG% --record
+            kubectl -n %K8S_NAMESPACE% set image deployment/job-service job-service=%DOCKERHUB_NAMESPACE%/job-service:%IMAGE_TAG% --record
+            kubectl -n %K8S_NAMESPACE% set image deployment/application-service application-service=%DOCKERHUB_NAMESPACE%/application-service:%IMAGE_TAG% --record
+            kubectl -n %K8S_NAMESPACE% set image deployment/resume-service resume-service=%DOCKERHUB_NAMESPACE%/resume-service:%IMAGE_TAG% --record
+
+            echo Waiting for rollouts...
+            kubectl -n %K8S_NAMESPACE% rollout status deployment/eureka-server --timeout=180s
+            kubectl -n %K8S_NAMESPACE% rollout status deployment/api-gateway --timeout=180s
+            kubectl -n %K8S_NAMESPACE% rollout status deployment/auth-service --timeout=180s
+            kubectl -n %K8S_NAMESPACE% rollout status deployment/user-service --timeout=180s
+            kubectl -n %K8S_NAMESPACE% rollout status deployment/job-service --timeout=180s
+            kubectl -n %K8S_NAMESPACE% rollout status deployment/application-service --timeout=180s
+            kubectl -n %K8S_NAMESPACE% rollout status deployment/resume-service --timeout=180s
+          '''
+        }
+      }
+    }
+  }
+
+  post {
+    always {
+      echo "Pipeline finished: ${currentBuild.currentResult}"
+    }
+  }
+}
+
