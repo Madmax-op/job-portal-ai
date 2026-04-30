@@ -1,142 +1,312 @@
 # Spring Job Portal
 
-A full-stack job portal with JWT authentication, role-based access, job listings, applications, resume upload and parsing, and recruiter-facing candidate matching. The system is built as **microservices** behind an **API Gateway** with Eureka service discovery.
+A microservices-based hiring platform with JWT authentication, role-based access control, job posting, applications, resume upload/parsing, and recruiter-facing candidate matching.
 
-## Architecture
+---
 
-| Component | Role |
-|-----------|------|
-| **Frontend** | Static HTML/JS/CSS (Tailwind), served by Nginx in Docker |
-| **api-gateway** | Spring Cloud Gateway, routes to services, JWT introspection via auth-service |
-| **eureka-server** | Service discovery |
-| **auth-service** | Login, register, JWT, `/auth/introspect`, admin email bootstrap |
-| **user-service** | User profiles |
-| **job-service** | Job posts (Redis-backed caching) |
-| **application-service** | Job applications |
-| **resume-service** | Resume storage, parsing (Apache Tika), heuristic candidate–job matching |
+## What This Project Includes
 
-PostgreSQL is expected **outside** the compose file by default (`host.docker.internal`). Redis is included for job-service.
+- User registration/login with JWT
+- Role-based access (`USER`, `RECRUITER`, `ADMIN`)
+- Job CRUD and listing
+- Application workflow
+- Resume upload + parsing (PDF/DOCX)
+- Candidate matching (heuristic/keyword scoring)
+- API Gateway + service discovery
+- Docker Compose environment for end-to-end local run
 
-## Tech stack
+---
 
-- **Java 21**, Spring Boot 3.2+, Spring Security, Spring Data JPA  
-- **PostgreSQL**, Redis (job listings cache)  
-- **Eureka**, Spring Cloud Gateway  
-- **Frontend**: vanilla ES modules, Tailwind (CDN)  
-- **Documents**: Apache Tika for PDF/DOCX text extraction  
+## Architecture Overview
 
-Candidate matching uses **server-side keyword/heuristic scoring** (not a hosted ML model). You can replace it with Spring AI or an embedding API later.
+```text
+Browser (localhost:3000)
+    |
+    |  same-origin calls: /auth/*, /api/*
+    v
+Frontend Nginx (jobportal-frontend)
+    |
+    v
+API Gateway (localhost:8080)
+    |-- /auth/**         -> auth-service
+    |-- /api/users/**    -> user-service
+    |-- /api/jobs/**     -> job-service
+    |-- /api/applications/** -> application-service
+    |-- /api/resumes/**  -> resume-service
+    |
+    +--> auth-service /auth/introspect for token validation
+
+Service Discovery: Eureka (localhost:8761)
+Data: PostgreSQL (external) + Redis (container)
+```
+
+---
+
+## Services and Responsibilities
+
+| Service | Default Port | Responsibility |
+|---|---:|---|
+| `frontend` | `3000` | Static HTML/JS UI served by Nginx |
+| `gateway` | `8080` | Single API entrypoint, routing, auth introspection |
+| `eureka-server` | `8761` | Service discovery |
+| `auth-service` | `8081` | Register/login, JWT issue/validate, introspection |
+| `user-service` | `8082` | User profile APIs |
+| `job-service` | `8083` | Job posting and listing (Redis-backed cache) |
+| `application-service` | `8084` | Job applications |
+| `resume-service` | `8085` | Resume upload, parsing, candidate ranking |
+| `redis` | `6379` | Cache used by job-service |
+
+---
+
+## Tech Stack
+
+- Java 21, Spring Boot 3.x
+- Spring Security, Spring Data JPA
+- Spring Cloud Gateway + Netflix Eureka
+- PostgreSQL, Redis
+- Apache Tika (resume text extraction)
+- Frontend: Vanilla JS modules + TailwindCSS (CDN)
+- Docker + Docker Compose
+
+---
 
 ## Prerequisites
 
-- **Docker** and **Docker Compose** (for the recommended run)  
-- **PostgreSQL** with a database (e.g. `jobportal_micro`) and credentials matching your config  
-- On **Windows/macOS** Docker Desktop: `host.docker.internal` must reach your Postgres host  
+1. Docker Desktop (or Docker Engine + Compose plugin)
+2. PostgreSQL running on host machine
+3. A DB created (default: `jobportal_micro`)
+4. Correct DB credentials in `.env`
 
-## Quick start (Docker Compose)
+> On Docker Desktop (Windows/macOS), containers use `host.docker.internal` to reach host PostgreSQL.
 
-1. **Clone and configure**
+---
 
-   ```bash
-   git clone <your-repo-url>
-   cd Spring-JobPortal
-   ```
+## Quick Start (Recommended: Docker Compose)
 
-   Copy `env.example` to `.env` (`cp env.example .env` on macOS/Linux, or `copy env.example .env` on Windows).
+### 1) Clone and configure environment
 
-   Edit `.env`: set `SPRING_DATASOURCE_*` to your PostgreSQL URL (see comments in `env.example`). Optionally set `ADMIN_EMAILS` (comma-separated emails of users that should become `ADMIN` on auth-service startup; those users must **register first**).
-
-2. **Start the stack**
-
-   ```bash
-   docker compose up -d --build
-   ```
-
-3. **Open the app**
-
-   | URL | Purpose |
-   |-----|---------|
-   | http://localhost:3000 | Frontend (via gateway-backed API from Nginx) |
-   | http://localhost:8080 | API Gateway only (if you call APIs directly) |
-   | http://localhost:8761 | Eureka dashboard |
-   | http://localhost:8081 | auth-service (direct; normally use gateway) |
-
-4. **Frontend API base URL**
-
-   With the provided Docker setup, the browser talks to the same origin and Nginx proxies `/api` and `/auth` to the gateway (`Frontend/js/config.js` uses `API_BASE = ''`). For static files opened **without** Nginx, set `API_BASE` to `http://localhost:8080`.
-
-## Service ports (default)
-
-| Service | Port |
-|---------|------|
-| Gateway | 8080 |
-| auth-service | 8081 |
-| user-service | 8082 |
-| job-service | 8083 |
-| application-service | 8084 |
-| resume-service | 8085 |
-| Eureka | 8761 |
-| Frontend (container) | 3000 → 80 |
-| Redis | 6379 |
-
-## Roles
-
-| Role | Typical access |
-|------|----------------|
-| **USER** | Browse jobs, apply, upload resume |
-| **RECRUITER** | Manage jobs (where permitted), candidate matching |
-| **ADMIN** | Full access; emails in `ADMIN_EMAILS` promoted on auth-service startup |
-
-## Kubernetes
-
-Example manifests live under `k8s/`. Adjust images, secrets, and ingress for your cluster.
-
-## Configuration reference
-
-- **Root**: `env.example` — copy to `.env` for local tooling; Docker Compose can load variables from `.env` when present.  
-- **Secrets**: never commit `.env` or real passwords. `JWT_SECRET` and DB credentials must be strong in production.  
-- **Candidate matching**: resume-service calls job-service using `JOB_SERVICE_URL` (see `env.example` and `docker-compose.yml`).
-
-## API overview (via gateway, prefix with `http://localhost:8080`)
-
-- `POST /auth/login`, `POST /auth/register` — authentication  
-- `GET /api/jobs/all` — public job list  
-- `POST /api/jobs/post` — create job (recruiter/admin)  
-- `POST /api/resumes/upload` — upload resume (authenticated user)  
-- `GET /api/resumes/jobs/{jobId}/candidates` — ranked candidates for a job (recruiter/admin)  
-
-Exact paths may vary slightly; see each service’s controllers for details.
-
-## Troubleshooting
-
-- **401/403 on APIs**: Ensure `Authorization: Bearer <token>` is sent; gateway validates JWT via auth-service.  
-- **Database connection errors**: Confirm Postgres is reachable from containers (`host.docker.internal` and port in JDBC URL).  
-- **No candidates in matching**: Upload resumes first; ensure job-service is reachable from resume-service (`JOB_SERVICE_URL`).  
-
-## Project layout
-
+```bash
+git clone <your-repo-url>
+cd Spring-JobPortal
 ```
+
+Create `.env` from template:
+
+- Windows:
+  ```powershell
+  copy env.example .env
+  ```
+- macOS/Linux:
+  ```bash
+  cp env.example .env
+  ```
+
+### 2) Update required `.env` values
+
+At minimum:
+
+- `SPRING_DATASOURCE_URL`
+- `SPRING_DATASOURCE_USERNAME`
+- `SPRING_DATASOURCE_PASSWORD`
+- `JWT_SECRET` (Base64-encoded secret, >= 32 decoded bytes)
+
+Optional:
+
+- `ADMIN_EMAILS`
+- mail settings (`SPRING_MAIL_*`)
+- `OPENAI_API_KEY` (if used by your current resume/matching extensions)
+
+### 3) Build and run
+
+```bash
+docker compose up -d --build
+```
+
+### 4) Open the app
+
+- Frontend: [http://localhost:3000](http://localhost:3000)
+- Gateway: [http://localhost:8080](http://localhost:8080)
+- Eureka dashboard: [http://localhost:8761](http://localhost:8761)
+
+### 5) Check health quickly
+
+```bash
+curl http://localhost:8080/actuator/health
+curl http://localhost:8081/actuator/health
+```
+
+---
+
+## API Entry Points (via Gateway)
+
+Base URL: `http://localhost:8080`
+
+Common endpoints:
+
+- `POST /auth/register`
+- `POST /auth/login`
+- `GET /api/jobs/all`
+- `POST /api/jobs/post`
+- `POST /api/resumes/upload`
+- `GET /api/resumes/jobs/{jobId}/candidates`
+
+---
+
+## Roles and Access
+
+| Role | Typical capabilities |
+|---|---|
+| `USER` | Browse jobs, apply, upload resume |
+| `RECRUITER` | Post jobs, run candidate matching |
+| `ADMIN` | Full access + admin operations |
+
+`ADMIN_EMAILS` in `.env` can promote existing users to admin at auth-service startup.
+
+---
+
+## Frontend API Behavior
+
+- `Frontend/js/config.js` uses `API_BASE = ''`
+- Browser calls same-origin paths (`/auth/*`, `/api/*`)
+- `Frontend/nginx.conf` proxies those paths to the gateway
+
+This avoids CORS complexity for local Docker usage.
+
+---
+
+## Local Development (Run Services Without Compose)
+
+You can run each Spring Boot service from IDE/CLI:
+
+```bash
+# in each service folder
+mvn spring-boot:run
+```
+
+Recommended startup order:
+
+1. `eureka-server`
+2. `auth-service`
+3. `user-service`, `job-service`, `application-service`, `resume-service`
+4. `gateway`
+5. Frontend (Nginx or static server with API_BASE adjusted)
+
+---
+
+## Operational Commands
+
+### Rebuild and restart all containers
+
+```bash
+docker compose down --remove-orphans
+docker compose build --no-cache
+docker compose up -d --force-recreate
+```
+
+### Logs
+
+```bash
+docker compose logs -f
+docker logs auth-service --tail 200
+docker logs api-gateway --tail 200
+```
+
+### Running containers
+
+```bash
+docker ps
+```
+
+---
+
+## Troubleshooting Guide
+
+### 1) Login/API returns 502 Bad Gateway
+
+Check:
+
+1. `api-gateway` container is up
+2. `auth-service` is up and healthy
+3. Gateway route config is correct (`/auth/**` mapped to auth-service)
+4. Frontend Nginx proxy points `/auth/` to gateway
+
+Useful:
+
+```bash
+curl -i http://localhost:8080/actuator/health
+curl -i http://localhost:8081/actuator/health
+```
+
+### 2) Auth service fails at startup
+
+Most common cause: invalid or missing `JWT_SECRET`.
+
+Requirements:
+
+- must be present in `.env`
+- must be Base64
+- decoded key length must be >= 32 bytes
+
+### 3) 401/403 on protected APIs
+
+- Ensure `Authorization: Bearer <jwt>` is sent
+- Ensure token is not expired
+- Ensure role has permission
+
+### 4) DB connection errors
+
+- Verify host/port in `SPRING_DATASOURCE_URL`
+- Ensure PostgreSQL allows host connections
+- Confirm credentials are correct
+
+### 5) No matching candidates
+
+- Upload resumes first
+- Verify `resume-service` can reach `job-service` (`JOB_SERVICE_URL`)
+
+---
+
+## Project Structure
+
+```text
 Spring-JobPortal/
-├── Frontend/               # Static UI + Nginx Dockerfile
-├── eureka-server/
-├── gateway/                # API Gateway
+├── Frontend/                    # Static UI + nginx reverse proxy
+├── gateway/                     # API Gateway
+├── eureka-server/               # Service registry
 ├── microservices/
 │   ├── auth-service/
 │   ├── user-service/
 │   ├── job-service/
 │   ├── application-service/
 │   └── resume-service/
-├── jenkins/                # Jenkinsfile (optional CI)
-├── k8s/                    # Optional Kubernetes manifests
 ├── docker-compose.yml
 ├── env.example
+├── k8s/                         # Optional Kubernetes manifests
 └── README.md
 ```
 
+---
+
+## Security Notes
+
+- Do not commit `.env` with real secrets
+- Rotate credentials if they were ever committed or shared
+- Use strong JWT secrets and DB passwords in non-local environments
+- Prefer secret managers for production deployments
+
+---
+
 ## Contributing
 
-Issues and pull requests are welcome. Keep secrets out of the repository; use `env.example` for placeholders only.
+PRs are welcome. Suggested flow:
+
+1. Create feature branch
+2. Keep changes scoped and testable
+3. Add/update docs if behavior changes
+4. Open PR with clear summary and test steps
+
+---
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT (see `LICENSE`).

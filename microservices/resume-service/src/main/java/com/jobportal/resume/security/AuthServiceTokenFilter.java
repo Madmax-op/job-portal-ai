@@ -44,19 +44,13 @@ public class AuthServiceTokenFilter extends OncePerRequestFilter {
         }
 
         String token = header.substring(7);
-        String gatewayUser = request.getHeader("X-User-Name");
-        String gatewayRole = request.getHeader("X-User-Role");
-
         try {
             IntrospectResponse introspect = authServiceClient.introspect(token);
             if (introspect != null && introspect.isActive() && introspect.getUsername() != null) {
                 setAuthentication(request, introspect.getUsername(), introspect.getRole());
             }
         } catch (Exception e) {
-            // Gateway already validated JWT; auth-service may be unreachable from this container
-            if (gatewayUser != null && !gatewayUser.isBlank() && gatewayRole != null && !gatewayRole.isBlank()) {
-                setAuthentication(request, gatewayUser.trim(), gatewayRole);
-            }
+            // Zero-trust: do not trust forwarded headers if introspection fails.
         }
 
         filterChain.doFilter(request, response);

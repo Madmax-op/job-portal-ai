@@ -1,0 +1,69 @@
+server:
+  port: ${GATEWAY_PORT:8080}
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      default-filters:
+        - RemoveRequestHeader=Cookie
+      routes:
+        - id: auth-service
+          # In Docker Compose, route directly via container DNS to avoid 502s
+          # during Eureka warm-up / registry fetch gaps.
+          uri: http://auth-service:8081
+          predicates:
+            - Path=/auth/**, /api/auth/**
+          filters:
+            - StripPrefix=0 
+
+        - id: user-service
+          uri: lb://user-service
+          predicates:
+            - Path=/api/users/**, /users/**
+          filters:
+            - StripPrefix=0
+
+        - id: job-service
+          uri: lb://job-service
+          predicates:
+            - Path=/api/jobs/**, /jobs/**
+          filters:
+            - StripPrefix=0
+
+        - id: application-service
+          uri: lb://application-service
+          predicates:
+            - Path=/api/applications/**, /applications/**
+          filters:
+            - StripPrefix=0
+
+        - id: resume-service
+          uri: lb://resume-service
+          predicates:
+            - Path=/api/resumes/**, /resumes/**
+          filters:
+            - StripPrefix=0
+
+    discovery:
+      locator:
+        enabled: true
+        lower-case-service-id: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+auth:
+  service:
+    # Called by JwtAuthGlobalFilter. Use a real reachable URL (not Eureka).
+    introspect-url: ${AUTH_INTROSPECT_URL:http://localhost:8081/auth/introspect}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_SERVER_URL:http://localhost:8761/eureka}
+

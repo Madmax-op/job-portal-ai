@@ -6,6 +6,7 @@ import com.jobportal.auth.api.dto.LoginRequest;
 import com.jobportal.auth.api.dto.RegisterRequest;
 import com.jobportal.auth.api.dto.TokenResponse;
 import com.jobportal.auth.domain.AuthUser;
+import com.jobportal.auth.notify.RegistrationEmailService;
 import com.jobportal.auth.repo.AuthUserRepository;
 import com.jobportal.auth.security.JwtService;
 import com.jobportal.auth.service.AuthService;
@@ -34,19 +35,22 @@ public class AuthController {
     private final JwtService jwtService;
     private final UserDetailsService userDetailsService;
     private final AuthUserRepository authUsers;
+    private final RegistrationEmailService registrationEmailService;
 
     public AuthController(
             AuthService authService,
             AuthenticationManager authenticationManager,
             JwtService jwtService,
             UserDetailsService userDetailsService,
-            AuthUserRepository authUsers
+            AuthUserRepository authUsers,
+            RegistrationEmailService registrationEmailService
     ) {
         this.authService = authService;
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
         this.userDetailsService = userDetailsService;
         this.authUsers = authUsers;
+        this.registrationEmailService = registrationEmailService;
     }
 
     /**
@@ -73,6 +77,7 @@ public class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     public TokenResponse register(@RequestBody RegisterRequest req) {
         AuthUser user = authService.register(req);
+        registrationEmailService.sendThanksForRegistering(user);
         String token = jwtService.generateToken(user.getUsername(), user.getRole().name());
         return new TokenResponse(token, user.getUsername(), user.getRole().name());
     }

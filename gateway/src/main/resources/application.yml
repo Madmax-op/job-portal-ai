@@ -10,7 +10,9 @@ spring:
         - RemoveRequestHeader=Cookie
       routes:
         - id: auth-service
-          uri: lb://auth-service
+          # In Docker Compose, route directly via container DNS to avoid 502s
+          # during Eureka warm-up / registry fetch gaps.
+          uri: http://auth-service:8081
           predicates:
             - Path=/auth/**, /api/auth/**
           filters:

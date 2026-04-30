@@ -87,12 +87,12 @@ window.addEventListener('DOMContentLoaded', async () => {
   }
   jobs.forEach(job => {
     const card = document.createElement('div');
-    card.className = 'bg-white rounded-lg shadow-md p-6 hover:shadow-xl transition flex flex-col';
+    card.className = 'bg-white p-5 rounded-xl border border-gray-200 shadow-sm hover:shadow-md hover:-translate-y-1 transition duration-200 flex flex-col';
     card.innerHTML = `
-      <h3 class="text-lg font-bold text-blue-700 mb-2">${job.postProfile}</h3>
-      <p class="text-gray-700 mb-2">${job.postDesc}</p>
-      <div class="mb-2"><span class="font-semibold">Experience:</span> ${job.reqExperience} years</div>
-      <div class="mb-2"><span class="font-semibold">Tech Stack:</span> ${Array.isArray(job.postTechStack) ? job.postTechStack.join(', ') : ''}</div>
+      <h3 class="text-lg font-semibold text-blue-600">${job.postProfile}</h3>
+      <p class="mt-2 text-sm text-gray-600">${job.postDesc}</p>
+      <div class="mt-2 text-sm text-gray-600"><span class="font-medium text-gray-800">Experience:</span> ${job.reqExperience} years</div>
+      <div class="mt-2 text-sm text-gray-600"><span class="font-medium text-gray-800">Tech Stack:</span> ${Array.isArray(job.postTechStack) ? job.postTechStack.join(', ') : ''}</div>
     `;
     // Show delete button for ADMIN
     if (role === 'ADMIN') {
@@ -388,7 +388,7 @@ function displayResumeSummary(resumeData) {
         const skills = resumeData.extractedSkills.split(',').map(skill => skill.trim());
         skills.forEach(skill => {
           const skillTag = document.createElement('span');
-          skillTag.className = 'bg-green-200 text-green-800 text-xs px-2 py-1 rounded-full mr-1 mb-1';
+          skillTag.className = 'bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs';
           skillTag.textContent = skill;
           skillsContainer.appendChild(skillTag);
         });
